@@ -6,10 +6,16 @@ import yfinance as yf
 import copy
 import plotly.graph_objs as go
 
+@st.dialog('Tentang Aplikasi')
+def about_app():
+    st.write('Aplikasi ini dikembangkan untuk mendukung proses pembelajaran pada mata kuliah AI For Trading di Program Studi Informatika, Universitas Kristen Duta Wacana.')
+    st.write('Yuan Lukito - @yuanlukito 2025')
+    st.image('ukdw.png')
+
 st.title('💵 Trading Strategy Backtester')
 st.write('Aplikasi ini menyediakan platform untuk menguji strategi trading pada berbagai aset seperti saham, cryptocurrency, dan forex menggunakan data historis.')
-
-st.divider()
+if st.button('Tentang Aplikasi'):
+    about_app()
 
 st.header('1. Pemilihan Trading Strategy')
 st.write('Pilih strategi trading yang ingin Anda uji. Anda dapat mengubah parameter-parameter strategi sesuai kebutuhan.')
@@ -22,7 +28,7 @@ pilihan_strategy = st.selectbox(
 st.session_state['strategy'] = pilihan_strategy
 
 if pilihan_strategy == 'Moving Average Crossover':
-    st.subheader('Moving Average Crossover')
+    st.subheader('Moving Average Crossover Strategy')
     st.write('Strategi ini melibatkan dua moving averages: satu dengan periode pendek dan satu dengan periode panjang. Sinyal beli dihasilkan ketika moving average jangka pendek melintasi di atas moving average jangka panjang, dan sinyal jual dihasilkan ketika moving average jangka pendek melintasi di bawah moving average jangka panjang.')
     
     pilihan_ma = st.radio(
@@ -38,18 +44,53 @@ if pilihan_strategy == 'Moving Average Crossover':
     with col2:
         long_window = st.number_input('Periode Moving Average Panjang', min_value=1, max_value=200, value=50)
 
-    st.write(f'Anda telah memilih {pilihan_ma} dengan periode pendek {short_window} dan periode panjang {long_window}.')
+    st.write(f'Anda telah memilih **{pilihan_ma}** dengan periode pendek **{short_window}** dan periode panjang **{long_window}**.')
 
     st.session_state['parameters'] = {
         'short_window': short_window,
         'long_window': long_window
     }
+elif pilihan_strategy == 'Mean Reversion':
+    st.subheader('Mean Reversion Strategy')
+    st.write('Strategi ini didasarkan pada asumsi bahwa harga aset akan kembali ke rata-rata historisnya. Sinyal beli dihasilkan ketika harga turun di bawah rata-rata tertentu, dan sinyal jual dihasilkan ketika harga naik di atas rata-rata tersebut.')
+    
+    col1, col2 = st.columns(2)
+    with col1:
+        window = st.number_input('Periode Rata-rata', min_value=1, max_value=100, value=20)
+    with col2:
+        threshold = st.number_input('Threshold Deviasi (%)', min_value=0.1, max_value=10.0, value=2.0)
+
+    st.write(f'Anda telah memilih **{st.session_state['strategy']}** dengan periode rata-rata **{window}** dengan threshold deviasi **{threshold}**.')
+
+    st.session_state['parameters'] = {
+        'window': window,
+        'threshold': threshold
+    }
+elif pilihan_strategy == 'RSI Strategy':
+    st.subheader('RSI Strategy')
+    st.write('Strategi ini menggunakan Relative Strength Index (RSI) untuk mengidentifikasi kondisi overbought dan oversold. Sinyal beli dihasilkan ketika RSI turun di bawah level tertentu, dan sinyal jual dihasilkan ketika RSI naik di atas level tertentu.')
+    
+    col1, col2 = st.columns(2)
+    with col1:
+        rsi_period = st.number_input('Periode RSI', min_value=1, max_value=100, value=14)
+    with col2:
+        overbought = st.number_input('Level Overbought', min_value=50, max_value=100, value=70)
+        oversold = st.number_input('Level Oversold', min_value=0, max_value=50, value=30)
+
+    st.write(f'Anda telah memilih **{st.session_state['strategy']}** dengan periode RSI **{rsi_period}**, level overbought **{overbought}** dan oversold **{oversold}**.')
+
+    st.session_state['parameters'] = {
+        'rsi_period': rsi_period,
+        'overbought': overbought,
+        'oversold': oversold
+    }    
 
 st.divider()
 
 st.header('2. Pemilihan Aset (Saham, Crypto, Forex)')
 st.write('Pilih aset yang ingin Anda perdagangkan. Anda dapat memilih dari saham, cryptocurrency, atau pasangan mata uang forex.  Gunakan simbol ticker sesuai dengan platform Yahoo Finance.')
 ticker = st.text_input('Masukkan Ticker Aset (misal: TLKM.JK untuk saham Telkom, AAPL untuk Apple, BTC-USD untuk Bitcoin, EURUSD=X untuk Euro/USD)', 'AAPL')
+ticker = ticker.upper()
 if st.button('Tambahkan ke Daftar Aset'):
     if 'asset_list' not in st.session_state:
         st.session_state['asset_list']['ticker'] = dict()
@@ -83,7 +124,7 @@ else:
     st.session_state['start_date'] = start_date
     st.session_state['end_date'] = end_date
     if st.button('Ambil Data Historis'):
-        st.subheader('Data Historis Aset')
+        st.subheader('Data Historis Aset ({0} hingga {1})'.format(start_date, end_date))
         if 'asset_list' in st.session_state and st.session_state['asset_list']['ticker']:
             all_data = {}
             for ticker in st.session_state['asset_list']['ticker']:
@@ -97,8 +138,8 @@ else:
             st.session_state['all_data'] = all_data
 
 
-st.header('4. Hasil Backtest')
-st.write('Hasil backtest mencakup metrik kinerja seperti total return, drawdown, dan rasio Sharpe.')
+st.header('4. Backtesting Strategi Trading')
+st.write('Bagian ini adalah proses backtesting untuk mengukur kinerja dari strategi trading yang telah Anda pilih. Hasil backtest mencakup metrik kinerja seperti total return, drawdown, dan rasio Sharpe.')
 
 st.subheader('Parameter Backtest')
 col1, col2 = st.columns(2)
@@ -111,7 +152,7 @@ st.session_state['backtest_params'] = {
     'fee': fee / 100
 }
 
-if st.button('Jalankan Backtest'):
+if st.button('Jalankan Backtest', type='primary'):
     if 'all_data' in st.session_state and st.session_state['all_data']:
         all_results = {}
         for ticker, data in st.session_state['all_data'].items():
@@ -141,7 +182,40 @@ if st.button('Jalankan Backtest'):
                 )
                 all_results[ticker] = pf
 
-        st.subheader('Metrik Kinerja')
+            elif st.session_state['strategy'] == 'Mean Reversion':
+                df['MA'] = ta.sma(df['Close'], length=st.session_state['parameters']['window'])
+                df['Upper_Band'] = df['MA'] * (1 + st.session_state['parameters']['threshold'] / 100)
+                df['Lower_Band'] = df['MA'] * (1 - st.session_state['parameters']['threshold'] / 100)
+
+                entries = df['Close'] < df['Lower_Band']
+                exits = df['Close'] > df['Upper_Band']
+
+                pf = vbt.Portfolio.from_signals(
+                    close=df['Close'],
+                    entries=entries,
+                    exits=exits,
+                    init_cash=st.session_state['backtest_params']['initial_capital'],
+                    fees=st.session_state['backtest_params']['fee'],
+                    freq='1D'
+                )
+                all_results[ticker] = pf
+            elif st.session_state['strategy'] == 'RSI Strategy':
+                df['RSI'] = ta.rsi(df['Close'], length=st.session_state['parameters']['rsi_period'])
+
+                entries = df['RSI'] < st.session_state['parameters']['oversold']
+                exits = df['RSI'] > st.session_state['parameters']['overbought']
+
+                pf = vbt.Portfolio.from_signals(
+                    close=df['Close'],
+                    entries=entries,
+                    exits=exits,
+                    init_cash=st.session_state['backtest_params']['initial_capital'],
+                    fees=st.session_state['backtest_params']['fee'],
+                    freq='1D'
+                )
+                all_results[ticker] = pf
+
+        st.subheader('Metrik Kinerja Strategi {0}'.format(st.session_state['strategy']))
         stats_list = []
         for ticker, pf in all_results.items():
             st.write(f'### Hasil Backtest untuk {ticker}')
@@ -184,5 +258,20 @@ if st.button('Jalankan Backtest'):
             stats_df = pd.DataFrame(stats_list, index=all_results.keys()).T
             st.write('### Perbandingan Metrik Kinerja Antar Aset')
             st.dataframe(stats_df)
+
+            if 'stats_df' in locals() and not stats_df.empty:
+                csv = stats_df.to_csv(index=False).encode('utf-8') # index=False seringkali lebih baik untuk CSV
+    
+    
+                st.download_button(
+                    label="Unduh Hasil Backtest sebagai CSV",
+                    data=csv,
+                    file_name='backtest_results.csv',
+                    mime='text/csv',
+                    icon=":material/download:",
+                )
+            else:
+                # Opsional: Beri tahu pengguna jika data belum siap
+                st.info('Silakan jalankan backtest terlebih dahulu untuk mengunduh hasil.')
     else:
         st.warning('Tidak ada data aset untuk melakukan backtest. Silakan tambahkan aset dan ambil data historis terlebih dahulu.')
